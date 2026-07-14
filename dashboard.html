@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaxPadi — Signup Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; color: #1e293b; }
+  header { background: #1a56db; color: white; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 20px; font-weight: 700; }
+  header span { font-size: 13px; opacity: 0.8; }
+  .container { max-width: 1200px; margin: 28px auto; padding: 0 24px; }
+  .filters { display: flex; gap: 12px; margin-bottom: 24px; align-items: center; flex-wrap: wrap; }
+  .filters label { font-size: 13px; font-weight: 600; color: #475569; }
+  .filters input, .filters select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: white; }
+  .btn { padding: 8px 18px; background: #1a56db; color: white; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #1e40af; }
+  .btn-outline { background: white; color: #1a56db; border: 1px solid #1a56db; }
+  .btn-outline:hover { background: #eff6ff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .card { background: white; border-radius: 10px; padding: 20px 24px; border: 1px solid #e2e8f0; }
+  .card .label { font-size: 12px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .card .value { font-size: 36px; font-weight: 700; margin: 6px 0 2px; }
+  .card .sub { font-size: 12px; color: #94a3b8; }
+  .blue { color: #1a56db; } .green { color: #059669; } .amber { color: #d97706; } .purple { color: #7c3aed; }
+  .charts { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 28px; }
+  .chart-box { background: white; border-radius: 10px; padding: 20px 24px; border: 1px solid #e2e8f0; }
+  .chart-box h3 { font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 16px; }
+  .table-box { background: white; border-radius: 10px; border: 1px solid #e2e8f0; overflow: hidden; }
+  .table-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid #e2e8f0; }
+  .table-header h3 { font-size: 14px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #f8fafc; padding: 11px 16px; text-align: left; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #e2e8f0; }
+  td { padding: 11px 16px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #dcfce7; color: #15803d; }
+  .badge-red { background: #fee2e2; color: #dc2626; }
+  .badge-blue { background: #dbeafe; color: #1d4ed8; }
+  .badge-gray { background: #f1f5f9; color: #64748b; }
+  .loading { text-align: center; padding: 40px; color: #94a3b8; font-size: 14px; }
+  .error { background: #fee2e2; color: #dc2626; padding: 12px 16px; border-radius: 6px; font-size: 13px; margin-bottom: 16px; }
+  @media (max-width: 768px) { .charts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📊 TaxPadi Signup Dashboard</h1>
+  <span id="last-updated">Loading...</span>
+</header>
+
+<div class="container">
+
+  <div class="filters">
+    <label>From</label>
+    <input type="date" id="date-from">
+    <label>To</label>
+    <input type="date" id="date-to">
+    <button class="btn" onclick="loadData()">Apply</button>
+    <button class="btn btn-outline" onclick="setPreset('today')">Today</button>
+    <button class="btn btn-outline" onclick="setPreset('yesterday')">Yesterday</button>
+    <button class="btn btn-outline" onclick="setPreset('7d')">Last 7 Days</button>
+    <button class="btn btn-outline" onclick="setPreset('30d')">Last 30 Days</button>
+    <button class="btn btn-outline" onclick="downloadCSV()">⬇ Download CSV</button>
+  </div>
+
+  <div id="error-box" style="display:none" class="error"></div>
+
+  <div class="cards">
+    <div class="card"><div class="label">New Signups</div><div class="value blue" id="c-total">—</div><div class="sub">in selected period</div></div>
+    <div class="card"><div class="label">Verified</div><div class="value green" id="c-verified">—</div><div class="sub">email verified</div></div>
+    <div class="card"><div class="label">With Plan</div><div class="value amber" id="c-plan">—</div><div class="sub">has subscription</div></div>
+    <div class="card"><div class="label">Trial Exhausted</div><div class="value purple" id="c-trial">—</div><div class="sub">free trial used</div></div>
+    <div class="card"><div class="label">Total Users</div><div class="value" style="color:#334155" id="c-all-time">—</div><div class="sub">all time</div></div>
+  </div>
+
+  <div class="charts">
+    <div class="chart-box">
+      <h3>Daily Signups Trend</h3>
+      <canvas id="trend-chart" height="120"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Verification Status</h3>
+      <canvas id="donut-chart" height="120"></canvas>
+    </div>
+  </div>
+
+  <div class="table-box">
+    <div class="table-header">
+      <h3>User Details</h3>
+      <span id="user-count" style="font-size:13px;color:#64748b"></span>
+    </div>
+    <div id="table-wrap"><div class="loading">Loading data...</div></div>
+  </div>
+
+</div>
+
+<script>
+// ── CONFIG ── update this to your server's MySQL API endpoint
+const API_BASE = window.location.origin + "/api";
+
+let trendChart = null;
+let donutChart = null;
+let currentUsers = [];
+
+function fmt(d) { return d ? d.toISOString().split('T')[0] : ''; }
+
+function setPreset(p) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const yest  = new Date(today); yest.setDate(today.getDate()-1);
+  if (p === 'today')     { setDates(fmt(today), fmt(today)); }
+  if (p === 'yesterday') { setDates(fmt(yest), fmt(yest)); }
+  if (p === '7d')  { const d=new Date(today); d.setDate(today.getDate()-6); setDates(fmt(d), fmt(today)); }
+  if (p === '30d') { const d=new Date(today); d.setDate(today.getDate()-29); setDates(fmt(d), fmt(today)); }
+  loadData();
+}
+
+function setDates(from, to) {
+  document.getElementById('date-from').value = from;
+  document.getElementById('date-to').value   = to;
+}
+
+async function loadData() {
+  const from = document.getElementById('date-from').value;
+  const to   = document.getElementById('date-to').value;
+  if (!from || !to) return;
+
+  document.getElementById('table-wrap').innerHTML = '<div class="loading">Loading...</div>';
+  document.getElementById('error-box').style.display = 'none';
+
+  try {
+    const res  = await fetch(`${API_BASE}/signups?from=${from}&to=${to}`);
+    if (!res.ok) throw new Error(`Server error: ${res.status}`);
+    const data = await res.json();
+    render(data, from, to);
+  } catch(e) {
+    document.getElementById('error-box').textContent = `Error: ${e.message}. Make sure the API server is running.`;
+    document.getElementById('error-box').style.display = 'block';
+    document.getElementById('table-wrap').innerHTML = '<div class="loading">Failed to load data.</div>';
+  }
+}
+
+function render(data, from, to) {
+  // Cards
+  document.getElementById('c-total').textContent    = data.summary.total_signups ?? 0;
+  document.getElementById('c-verified').textContent = data.summary.verified_users ?? 0;
+  document.getElementById('c-plan').textContent     = data.summary.has_subscription ?? 0;
+  document.getElementById('c-trial').textContent    = data.summary.exhausted_trial ?? 0;
+  document.getElementById('c-all-time').textContent = data.total_users ?? 0;
+  document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+
+  // Trend chart
+  const labels = data.trend.map(r => r.signup_date).reverse();
+  const values = data.trend.map(r => r.total).reverse();
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trend-chart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Signups',
+        data: values,
+        backgroundColor: '#1a56db',
+        borderRadius: 4,
+      }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+
+  // Donut chart
+  const verified   = parseInt(data.summary.verified_users) || 0;
+  const unverified = (parseInt(data.summary.total_signups) || 0) - verified;
+  if (donutChart) donutChart.destroy();
+  donutChart = new Chart(document.getElementById('donut-chart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Verified', 'Unverified'],
+      datasets: [{ data: [verified, unverified], backgroundColor: ['#059669', '#e2e8f0'], borderWidth: 0 }]
+    },
+    options: { plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+  });
+
+  // Table
+  currentUsers = data.users;
+  document.getElementById('user-count').textContent = `${data.users.length} users`;
+  if (!data.users.length) {
+    document.getElementById('table-wrap').innerHTML = '<div class="loading">No signups in this period.</div>';
+    return;
+  }
+  let rows = data.users.map(u => `
+    <tr>
+      <td>${u.first_name || ''} ${u.last_name || ''}</td>
+      <td>${u.email || '—'}</td>
+      <td>${u.phone_number || '—'}</td>
+      <td><span class="badge ${u.verified==='Yes'?'badge-green':'badge-red'}">${u.verified}</span></td>
+      <td><span class="badge ${u.active==='Yes'?'badge-blue':'badge-gray'}">${u.active}</span></td>
+      <td><span class="badge ${u.has_plan==='Yes'?'badge-blue':'badge-gray'}">${u.has_plan}</span></td>
+      <td>${u.created_at ? new Date(u.created_at).toLocaleString() : '—'}</td>
+    </tr>`).join('');
+
+  document.getElementById('table-wrap').innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Name</th><th>Email</th><th>Phone</th>
+        <th>Verified</th><th>Active</th><th>Plan</th><th>Signed Up</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function downloadCSV() {
+  if (!currentUsers.length) { alert('No data to download.'); return; }
+  const from = document.getElementById('date-from').value;
+  const to   = document.getElementById('date-to').value;
+  const headers = ['ID','First Name','Last Name','Email','Phone','Verified','Active','Has Plan','Trial Exhausted','Created At'];
+  const rows = currentUsers.map(u => [
+    u.id, u.first_name, u.last_name, u.email, u.phone_number,
+    u.verified, u.active, u.has_plan, u.trial_exhausted, u.created_at
+  ].map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(','));
+  const csv  = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `signups_${from}_to_${to}.csv`;
+  a.click();
+}
+
+// Init — default to last 7 days
+setPreset('7d');
+</script>
+</body>
+</html>

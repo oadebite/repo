@@ -1,0 +1,14 @@
+[Unit]
+Description=TaxPadi Signup Dashboard API
+After=network.target mysql.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/signup-dashboard/api_server.py
+WorkingDirectory=/opt/signup-dashboard
+Restart=always
+RestartSec=5
+User=root
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
